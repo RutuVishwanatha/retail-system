@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <!-- Stat Cards -->
+    <div class="card flex flex-col justify-between border-l-4 border-l-blue-500">
+        <div>
+            <h3 class="text-sm font-medium text-gray-500 uppercase tracking-widest">Total Products</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2">{{ products_count }}</p>
+        </div>
+        <div class="mt-4">
+            <a href="{{ url_for('inventory.list_products') }}" class="text-blue-600 text-sm font-medium hover:underline">View inventory &rarr;</a>
+        </div>
+    </div>
+    
+    <div class="card flex flex-col justify-between border-l-4 border-l-green-500">
+        <div>
+            <h3 class="text-sm font-medium text-gray-500 uppercase tracking-widest">Total Revenue</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2">${{ "%.2f"|format(total_revenue) }}</p>
+        </div>
+        <div class="mt-4">
+            <a href="{{ url_for('sales.dashboard') }}" class="text-green-600 text-sm font-medium hover:underline">View sales &rarr;</a>
+        </div>
+    </div>
+
+    <div class="card flex flex-col justify-between border-l-4 border-l-red-500">
+        <div>
+            <h3 class="text-sm font-medium text-gray-500 uppercase tracking-widest">Low Stock Items</h3>
+            <p class="text-3xl font-bold text-gray-900 mt-2">{{ low_stock_items|length }}</p>
+        </div>
+        <div class="mt-4">
+            <span class="text-red-600 text-sm font-medium">Requires attention</span>
+        </div>
+    </div>
+</div>
+
+<div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Low Stock Table -->
+    <div class="lg:col-span-2 card">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold">Low Stock Actions Required</h3>
+        </div>
+        {% if low_stock_items %}
+        <div class="table-responsive">
+            <table class="table w-full">
+                <thead>
+                    <tr>
+                        <th>Product Name</th>
+                        <th>Current Quantity</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in low_stock_items %}
+                    <tr>
+                        <td class="font-medium">{{ item.name }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td><span class="badge badge-danger text-xs px-2 py-1 rounded bg-red-100 text-red-800">Low Stock</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-6">
+            <p class="text-gray-500">All inventory levels are looking good.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <h3 class="text-lg font-semibold mb-4">Quick Actions</h3>
+        <div class="space-y-3">
+            <a href="{{ url_for('sales.pos') }}" class="btn btn-primary w-full flex items-center justify-center">
+                <span class="mr-2">🛒</span> New Sale
+            </a>
+            <a href="{{ url_for('inventory.list_products') }}" class="btn btn-outline w-full flex items-center justify-center">
+                <span class="mr-2">➕</span> Add Product
+            </a>
+            <a href="{{ url_for('procurement.dashboard') }}" class="btn btn-outline w-full flex items-center justify-center">
+                <span class="mr-2">🚚</span> Create Purchase Order
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

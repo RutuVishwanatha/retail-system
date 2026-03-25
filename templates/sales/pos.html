@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block page_title %}Point of Sale (POS){% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-140px)] p-2">
+    <!-- Products List (Left Side) -->
+    <div class="lg:col-span-2 card flex flex-col h-full bg-white shadow-sm border border-gray-100 rounded-xl overflow-hidden p-0">
+        <div class="p-4 border-b border-gray-100 bg-gray-50/50 flex justify-between items-center">
+            <h3 class="text-lg font-bold text-gray-800">Available Products</h3>
+            <div class="relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">🔍</span>
+                <input type="text" id="productSearch" class="pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-white" placeholder="Search by name or SKU...">
+            </div>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-4 bg-gray-50/30">
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="productsGrid">
+                {% for p in products %}
+                <div class="product-item card p-4 cursor-pointer hover:border-blue-500 hover:shadow-md transition-all duration-200 group bg-white border border-gray-100 rounded-xl"
+                     data-id="{{ p.id }}" 
+                     data-name="{{ p.name }}" 
+                     data-price="{{ p.price }}" 
+                     data-sku="{{ p.sku }}"
+                     onclick="addToCart({{ p.id }}, '{{ p.name }}', {{ p.price }})">
+                    
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-xs font-semibold px-2 py-1 bg-blue-50 text-blue-700 rounded-md">
+                            ${{ "%.2f"|format(p.price) }}
+                        </span>
+                        <span class="text-xs font-medium text-gray-400 group-hover:text-blue-500 transition-colors">
+                            Stock: {{ p.quantity }}
+                        </span>
+                    </div>
+                    
+                    <h4 class="font-medium text-gray-800 mt-3 line-clamp-2 leading-tight group-hover:text-blue-600 transition-colors">{{ p.name }}</h4>
+                    <p class="text-xs text-gray-400 mt-1 uppercase tracking-wider">{{ p.sku }}</p>
+                </div>
+                {% else %}
+                <div class="col-span-full py-12 text-center flex flex-col items-center justify-center text-gray-500">
+                    <span class="text-4xl mb-3">📦</span>
+                    <p class="font-medium">No products with available stock.</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart & Checkout (Right Side) -->
+    <div class="card flex flex-col h-full bg-white shadow-sm border border-gray-100 rounded-xl p-0">
+        <div class="p-4 border-b border-gray-100 bg-gray-50/50">
+            <h3 class="text-lg font-bold text-gray-800 flex items-center">
+                <span class="mr-2">🛒</span> Current Order
+            </h3>
+        </div>
+        
+        <div class="flex-1 overflow-y-auto p-4 bg-gray-50/30" id="cartContainer">
+            <div id="emptyCartMsg" class="h-full flex flex-col items-center justify-center text-gray-400 space-y-3">
+                <span class="text-5xl opacity-50">🛒</span>
+                <p class="font-medium">Your cart is empty</p>
+                <p class="text-sm">Click products to add them</p>
+            </div>
+            <ul id="cartItems" class="space-y-3"></ul>
+        </div>
+        
+        <div class="p-5 bg-white border-t border-gray-100 rounded-b-xl">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-gray-500 font-medium">Subtotal</span>
+                <span class="font-semibold text-gray-800" id="cartSubtotal">$0.00</span>
+            </div>
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-gray-500 font-medium text-sm">Tax (0%)</span>
+                <span class="font-semibold text-gray-600 text-sm">$0.00</span>
+            </div>
+            <div class="flex justify-between items-center mb-6 pt-4 border-t border-gray-100">
+                <span class="text-lg font-bold text-gray-800">Total</span>
+                <span class="text-2xl font-bold text-blue-600" id="cartTotal">$0.00</span>
+            </div>
+            
+            <button id="checkoutBtn" class="btn btn-primary w-full py-3 text-lg font-bold rounded-lg shadow-md hover:shadow-lg transform transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                Complete Payment &rarr;
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let cart = [];
+
+    function addToCart(id, name, price) {
+        const existing = cart.find(item => item.id === id);
+        if(existing) {
+            existing.quantity++;
+        } else {
+            cart.push({ id, name, price, quantity: 1 });
+        }
+        renderCart();
+    }
+
+    function updateQuantity(id, change) {
+        const item = cart.find(i => i.id === id);
+        if(item) {
+            item.quantity += change;
+            if(item.quantity <= 0) {
+                cart = cart.filter(i => i.id !== id);
+            }
+            renderCart();
+        }
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartItems');
+        const emptyMsg = document.getElementById('emptyCartMsg');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+        let total = 0;
+
+        if(cart.length === 0) {
+            container.innerHTML = '';
+            emptyMsg.style.display = 'flex';
+            checkoutBtn.disabled = true;
+            document.getElementById('cartTotal').textContent = '$0.00';
+            document.getElementById('cartSubtotal').textContent = '$0.00';
+            return;
+        }
+
+        emptyMsg.style.display = 'none';
+        checkoutBtn.disabled = false;
+        container.innerHTML = '';
+
+        cart.forEach(item => {
+            const itemTotal = item.price * item.quantity;
+            total += itemTotal;
+            
+            const li = document.createElement('li');
+            li.className = 'flex justify-between items-center p-3 bg-white border border-gray-100 rounded-lg shadow-sm group';
+            li.innerHTML = `
+                <div class="flex-1 pr-2">
+                    <p class="font-medium text-sm text-gray-800 line-clamp-1">${item.name}</p>
+                    <p class="text-blue-600 font-semibold text-sm">$${item.price.toFixed(2)}</p>
+                </div>
+                <div class="flex items-center space-x-2 bg-gray-50 rounded-md p-1 border border-gray-100">
+                    <button class="w-7 h-7 flex items-center justify-center rounded bg-white text-gray-500 shadow-sm hover:text-blue-600 hover:bg-blue-50 transition-colors" onclick="updateQuantity(${item.id}, -1)">−</button>
+                    <span class="w-6 text-center font-medium text-sm text-gray-800">${item.quantity}</span>
+                    <button class="w-7 h-7 flex items-center justify-center rounded bg-white text-gray-500 shadow-sm hover:text-blue-600 hover:bg-blue-50 transition-colors" onclick="updateQuantity(${item.id}, 1)">+</button>
+                </div>
+            `;
+            container.appendChild(li);
+        });
+
+        document.getElementById('cartTotal').textContent = `$${total.toFixed(2)}`;
+        document.getElementById('cartSubtotal').textContent = `$${total.toFixed(2)}`;
+    }
+
+    document.getElementById('checkoutBtn').addEventListener('click', async () => {
+        if(cart.length === 0) return;
+        
+        const btn = document.getElementById('checkoutBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="animate-pulse">Processing...</span>';
+        
+        try {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+            const res = await fetch('{{ url_for("sales.checkout") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ cart })
+            });
+            const data = await res.json();
+            
+            if(data.success) {
+                // Show nice success UI
+                container = document.getElementById('cartContainer');
+                container.innerHTML = `
+                    <div class="w-full h-full flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in-up">
+                        <div class="w-16 h-16 bg-green-100 text-green-500 rounded-full flex items-center justify-center text-3xl shadow-sm mb-2">
+                            ✓
+                        </div>
+                        <h3 class="text-xl font-bold text-gray-800">Payment Successful</h3>
+                        <p class="text-sm text-gray-500">Transaction #${data.sale_id} has been recorded successfully.</p>
+                        <button class="mt-4 px-6 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-medium rounded-lg transition-colors" onclick="location.reload()">New Order</button>
+                    </div>
+                `;
+                
+                // Reset states
+                cart = [];
+                document.getElementById('cartTotal').textContent = '$0.00';
+                document.getElementById('cartSubtotal').textContent = '$0.00';
+                btn.style.display = 'none'; // Hide checkout button on success
+            } else {
+                alert(data.message || 'Error occurred during checkout.');
+                btn.disabled = false;
+                btn.innerHTML = 'Complete Payment &rarr;';
+            }
+        } catch (e) {
+            alert('Server error.');
+            btn.disabled = false;
+            btn.innerHTML = 'Complete Payment &rarr;';
+        }
+    });
+
+    // Simple search filtering
+    document.getElementById('productSearch').addEventListener('input', (e) => {
+        const val = e.target.value.toLowerCase();
+        document.querySelectorAll('.product-item').forEach(item => {
+            const name = item.getAttribute('data-name').toLowerCase();
+            const sku = item.getAttribute('data-sku').toLowerCase();
+            if(name.includes(val) || sku.includes(val)) {
+                item.style.display = 'flex';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    });
+</script>
+<style>
+/* Custom animations for enhanced UI feedback */
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in-up {
+    animation: fadeInUp 0.4s ease-out forwards;
+}
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+</style>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block page_title %}Product Management{% endblock %}
+
+{% block content %}
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold text-gray-800">Inventory</h2>
+    {% if g.user.role_id == 1 %}
+    <!-- Admin Only: Add product trigger -->
+    <button onclick="document.getElementById('addProductModal').classList.remove('hidden')" class="btn btn-primary shadow-sm hover:shadow">
+        + Add Product
+    </button>
+    {% endif %}
+</div>
+
+<div class="card p-0 overflow-hidden shadow-sm">
+    <div class="table-responsive">
+        <table class="table mb-0 w-full">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200">SKU</th>
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200">Name</th>
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200">Category</th>
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200">Price</th>
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-left text-gray-500 uppercase border-b border-gray-200">Stock Qty</th>
+                    {% if g.user.role_id == 1 %}
+                    <th class="px-6 py-4 text-xs font-semibold tracking-wider text-right text-gray-500 uppercase border-b border-gray-200">Actions</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200">
+                {% for p in products %}
+                <tr class="hover:bg-gray-50 transition-colors">
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ p.sku }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">{{ p.name }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                            {{ p.category }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-semibold">${{ "%.2f"|format(p.price) }}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm">
+                        {% if p.quantity <= 10 %}
+                        <span class="text-red-600 font-bold flex items-center"><span class="w-2 h-2 rounded-full bg-red-500 mr-2 animate-pulse"></span>{{ p.quantity }}</span>
+                        {% else %}
+                        <span class="text-green-600 font-medium">{{ p.quantity }}</span>
+                        {% endif %}
+                    </td>
+                    {% if g.user.role_id == 1 %}
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <form action="{{ url_for('inventory.delete_product', product_id=p.id) }}" method="POST" class="inline" onsubmit="return confirm('Delete this product permanently?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="text-red-600 hover:text-red-900 p-1 bg-red-50 rounded bg-opacity-50 hover:bg-red-100 transition">Delete</button>
+                        </form>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                        No products found in inventory.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Product Modal -->
+{% if g.user.role_id == 1 %}
+<div id="addProductModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
+    <div class="relative max-w-lg w-full bg-white rounded-xl shadow-2xl p-6 border border-gray-100">
+        <div class="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+            <h3 class="text-xl font-bold text-gray-800">Add New Product</h3>
+            <button onclick="document.getElementById('addProductModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 transition text-2xl leading-none">&times;</button>
+        </div>
+        <form action="{{ url_for('inventory.add_product') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="grid grid-cols-2 gap-4">
+                <div class="form-group col-span-2">
+                    <label class="form-label">Product Name</label>
+                    <input type="text" name="name" class="form-control" required placeholder="Wireless Mouse">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">SKU</label>
+                    <input type="text" name="sku" class="form-control" required placeholder="WM-001">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Category</label>
+                    <input type="text" name="category" class="form-control" required placeholder="Electronics">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Price ($)</label>
+                    <input type="number" step="0.01" name="price" class="form-control" required placeholder="29.99">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Initial Quantity</label>
+                    <input type="number" name="quantity" class="form-control" required value="0" min="0">
+                </div>
+                <div class="form-group col-span-2">
+                    <label class="form-label">Description</label>
+                    <textarea name="description" class="form-control" rows="3" placeholder="Brief description..."></textarea>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('addProductModal').classList.add('hidden')" class="btn btn-outline">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

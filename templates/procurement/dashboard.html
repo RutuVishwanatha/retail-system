@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block page_title %}Procurement & Suppliers{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Purchase Orders Table -->
+    <div class="card p-0 overflow-hidden col-span-1 lg:col-span-2 shadow-sm">
+        <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-white">
+            <h3 class="text-lg font-bold text-gray-800">Purchase Orders</h3>
+            {% if g.user.role_id == 1 %}
+            <a href="{{ url_for('procurement.add_purchase') }}" class="btn btn-primary text-sm shadow-sm py-1.5 px-3">
+                + Draft New PO
+            </a>
+            {% endif %}
+        </div>
+        <div class="table-responsive">
+            <table class="table mb-0 w-full table-auto">
+                <thead class="bg-gray-50 uppercase text-xs tracking-wider text-gray-500 whitespace-nowrap">
+                    <tr>
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-left text-gray-500 uppercase">PO #</th>
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-left text-gray-500 uppercase">Supplier</th>
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-left text-gray-500 uppercase">Date Issued</th>
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-left text-gray-500 uppercase">Amount</th>
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-left text-gray-500 uppercase">Status</th>
+                        {% if g.user.role_id == 1 %}
+                        <th class="px-6 py-4 border-b border-gray-100 font-semibold tracking-wider text-right text-gray-500 uppercase">Actions</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 bg-white">
+                    {% for po in purchases %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 border-none">PO-{{ "%04d"|format(po.id) }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 border-none">{{ po.suppliers.name if po.suppliers else 'Unknown' }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 border-none">{{ po.created_at[:10] }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-800 border-none">${{ "%.2f"|format(po.total_amount) }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm border-none">
+                            {% if po.status == 'Pending' %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                                Pending
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                                Completed
+                            </span>
+                            {% endif %}
+                        </td>
+                        {% if g.user.role_id == 1 %}
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium border-none">
+                            {% if po.status == 'Pending' %}
+                            <form action="{{ url_for('procurement.receive_purchase', purchase_id=po.id) }}" method="POST" class="inline" onsubmit="return confirm('Mark as received?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="text-blue-600 hover:text-blue-900 p-1.5 bg-blue-50 rounded bg-opacity-50 hover:bg-blue-100 transition shadow-sm font-medium">Mark Received</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                            No purchase orders found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Suppliers List -->
+    <div class="card p-0 overflow-hidden shadow-sm">
+        <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-white">
+            <h3 class="text-lg font-bold text-gray-800">Vendor Directory</h3>
+            {% if g.user.role_id == 1 %}
+            <button onclick="document.getElementById('addSupplierModal').classList.remove('hidden')" class="btn btn-outline text-sm shadow-sm py-1.5 px-3">
+                + Register Vendor
+            </button>
+            {% endif %}
+        </div>
+        <div class="p-4 space-y-4">
+            {% for supplier in suppliers %}
+            <div class="p-4 border border-gray-100 rounded-lg bg-gray-50/50 flex flex-col hover:border-blue-300 transition-colors cursor-default group">
+                <div class="flex justify-between items-start">
+                    <h4 class="font-semibold text-gray-800 group-hover:text-blue-600 transition">{{ supplier.name }}</h4>
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xs text-gray-400">ID: V-{{ "%03d"|format(supplier.id) }}</span>
+                        {% if g.user.role_id == 1 %}
+                        <form action="{{ url_for('procurement.delete_supplier', supplier_id=supplier.id) }}" method="POST" class="inline" onsubmit="return confirm('Delete this vendor permanently? Note: Removing a vendor might affect associated purchase orders.');">
+                            <button type="submit" class="text-red-400 hover:text-red-700 transition" title="Delete Vendor">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mt-2 text-sm text-gray-600 space-y-1">
+                    <p class="flex items-center"><span class="w-4 mr-2 text-gray-400">✉</span>{{ supplier.contact_email or 'N/A' }}</p>
+                    <p class="flex items-center"><span class="w-4 mr-2 text-gray-400">📞</span>{{ supplier.phone or 'N/A' }}</p>
+                    <p class="flex items-center"><span class="w-4 mr-2 text-gray-400">📍</span>{{ supplier.address or 'N/A' }}</p>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-center py-8 text-gray-500">
+                <p>No verified vendors yet.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Add Supplier Modal -->
+{% if g.user.role_id == 1 %}
+<div id="addSupplierModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 flex items-center justify-center">
+    <div class="relative max-w-md w-full bg-white rounded-xl shadow-2xl p-6 border border-gray-100">
+        <div class="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
+            <h3 class="text-xl font-bold text-gray-800">Register New Vendor</h3>
+            <button onclick="document.getElementById('addSupplierModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600 transition text-2xl leading-none">&times;</button>
+        </div>
+        <form action="{{ url_for('procurement.add_supplier') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="space-y-4">
+                <div class="form-group">
+                    <label class="form-label">Vendor Name *</label>
+                    <input type="text" name="name" class="form-control" required placeholder="Acme Corp">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="form-group">
+                        <label class="form-label">Contact Email</label>
+                        <input type="email" name="email" class="form-control" placeholder="sales@acme.com">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phone Number</label>
+                        <input type="text" name="phone" class="form-control" placeholder="+1 555-0199">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Physical Address</label>
+                    <textarea name="address" class="form-control" rows="2" placeholder="123 Industrial Way..."></textarea>
+                </div>
+            </div>
+            <div class="mt-6 flex justify-end space-x-3">
+                <button type="button" onclick="document.getElementById('addSupplierModal').classList.add('hidden')" class="btn btn-outline py-2">Cancel</button>
+                <button type="submit" class="btn btn-primary py-2 shadow-sm">Complete Registration</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
